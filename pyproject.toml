@@ -1,0 +1,16 @@
+[project]
+name = "habit-tracker"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Dursun", email = "dursunhasanov06@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "aiogram>=3.34.0",
+    "pydantic-settings>=2.16.3",
+]
+
+[project.scripts]
+habit-tracker = "habit_tracker:main"
