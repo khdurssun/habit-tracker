@@ -4,28 +4,30 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class HabitBase(BaseModel):
+class HabitCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=120)
-    description: str | None = Field(default=None, max_length=1000)
-    target_per_day: int = Field(default=1, ge=1, le=100)
-    is_active: bool = True
-
-
-class HabitCreate(HabitBase):
-    pass
+    description: str | None = Field(default=None, max_length=500)
 
 
 class HabitUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120)
-    description: str | None = Field(default=None, max_length=1000)
-    target_per_day: int | None = Field(default=None, ge=1, le=100)
-    is_active: bool | None = None
+    description: str | None = Field(default=None, max_length=500)
+
+
+class HabitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    description: str | None
+    current_streak: int
+    best_streak: int
+    last_completed_date: date | None
+    created_at: datetime
 
 
 class HabitLogCreate(BaseModel):
-    log_date: date = Field(default_factory=date.today)
-    completed_count: int = Field(default=1, ge=1, le=1000)
-    note: str | None = Field(default=None, max_length=500)
+    completed_date: date = Field(default_factory=date.today)
 
 
 class HabitLogResponse(BaseModel):
@@ -33,15 +35,5 @@ class HabitLogResponse(BaseModel):
 
     id: UUID
     habit_id: UUID
-    log_date: date
-    completed_count: int
-    note: str | None
+    completed_date: date
     created_at: datetime
-
-
-class HabitResponse(HabitBase):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    created_at: datetime
-    updated_at: datetime | None = None

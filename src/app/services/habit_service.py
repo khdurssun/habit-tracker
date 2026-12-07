@@ -3,8 +3,8 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.app.models.habit import Habit, HabitLog  # проверь имена классов в models/habit.py
-from src.app.repositories.habit_repo import HabitRepository  # проверь имя класса в habit_repo.py
+from src.app.models.habit import Habit, HabitLog
+from src.app.repositories.habit_repo import HabitRepository
 from src.app.schemas.habit import HabitCreate, HabitLogCreate, HabitUpdate
 
 
@@ -21,8 +21,6 @@ class HabitService:
         habit = Habit(
             title=payload.title,
             description=payload.description,
-            target_per_day=payload.target_per_day,
-            is_active=payload.is_active,
         )
         created = await self._repo.create(habit)
         await self._session.commit()
@@ -40,13 +38,8 @@ class HabitService:
         *,
         limit: int = 20,
         offset: int = 0,
-        only_active: bool = False,
     ) -> list[Habit]:
-        return await self._repo.get_all(
-            limit=limit,
-            offset=offset,
-            only_active=only_active,
-        )
+        return await self._repo.get_all(limit=limit, offset=offset)
 
     async def update_habit(self, habit_id: UUID, payload: HabitUpdate) -> Habit:
         habit = await self.get_habit(habit_id)
@@ -64,37 +57,37 @@ class HabitService:
         await self._session.commit()
 
     async def log_habit(self, habit_id: UUID, payload: HabitLogCreate) -> HabitLog:
-        await self.get_habit(habit_id)
-        existing = await self._repo.get_log_by_habit_and_date(habit_id, payload.log_date)
-
+        habit = await self.get_habit(habit_id)
+        existing = await self._repo.get_log_by_habit_and_date(
+            habit_id, payload.completed_date
+        )
         if existing is not None:
-            existing.completed_count += payload.completed_count
-            if payload.note is not None:
-                existing.note = payload.note
-            await self._session.commit()
-            await self._session.refresh(existing)
             return existing
 
         log = HabitLog(
             habit_id=habit_id,
-            log_date=payload.log_date,
-            completed_count=payload.completed_count,
-            note=payload.note,
+            completed_date=payload.completed_date,
         )
         created = await self._repo.add_log(log)
+
+        streak = await self.get_current_streak(habit_id, as_of=payload.completed_date)
+        habit.current_streak = streak
+        if streak > habit.best_streak:
+            habit.best_streak = streak
+        if habit.last_completed_date is None or payload.completed_date > habit.last_completed_date:
+            habit.last_completed_date = payload.completed_date
+
         await self._session.commit()
         await self._session.refresh(created)
         return created
 
-    async def get_current_streak(self, habit_id: UUID, *, as_of: date | None = None) -> int:
-        habit = await self.get_habit(habit_id)
+    async def get_current_streak(
+        self, habit_id: UUID, *, as_of: date | None = None
+    ) -> int:
+        await self.get_habit(habit_id)
         logs = await self._repo.list_logs(habit_id)
 
-        completed_dates = {
-            item.log_date
-            for item in logs
-            if item.completed_count >= habit.target_per_day
-        }
+        completed_dates = {item.completed_date for item in logs}
         if not completed_dates:
             return 0
 

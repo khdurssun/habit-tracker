@@ -3,6 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from src.app.models.habit import Habit, HabitLog
 
 
@@ -20,12 +21,13 @@ class HabitRepository:
         *,
         limit: int = 20,
         offset: int = 0,
-        only_active: bool = False,
     ) -> list[Habit]:
-        stmt = select(Habit).order_by(Habit.created_at.desc())
-        if only_active:
-            stmt = stmt.where(Habit.is_active.is_(True))
-        stmt = stmt.limit(limit).offset(offset)
+        stmt = (
+            select(Habit)
+            .order_by(Habit.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
@@ -49,11 +51,11 @@ class HabitRepository:
     async def get_log_by_habit_and_date(
         self,
         habit_id: UUID,
-        log_date: date,
+        completed_date: date,
     ) -> HabitLog | None:
         stmt = select(HabitLog).where(
             HabitLog.habit_id == habit_id,
-            HabitLog.log_date == log_date,
+            HabitLog.completed_date == completed_date,
         )
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
@@ -73,9 +75,9 @@ class HabitRepository:
     ) -> list[HabitLog]:
         stmt = select(HabitLog).where(HabitLog.habit_id == habit_id)
         if date_from is not None:
-            stmt = stmt.where(HabitLog.log_date >= date_from)
+            stmt = stmt.where(HabitLog.completed_date >= date_from)
         if date_to is not None:
-            stmt = stmt.where(HabitLog.log_date <= date_to)
-        stmt = stmt.order_by(HabitLog.log_date.desc())
+            stmt = stmt.where(HabitLog.completed_date <= date_to)
+        stmt = stmt.order_by(HabitLog.completed_date.desc())
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
