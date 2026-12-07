@@ -3,9 +3,12 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.app.core.redis import get_redis
 from src.app.models.habit import Habit, HabitLog
 from src.app.repositories.habit_repo import HabitRepository
 from src.app.schemas.habit import HabitCreate, HabitLogCreate, HabitUpdate
+
+STREAK_CACHE_TTL_SECONDS = 300
 
 
 class HabitNotFoundError(Exception):
@@ -16,6 +19,38 @@ class HabitService:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
         self._repo = HabitRepository(session)
+
+    @staticmethod
+    def _streak_cache_key(habit_id: UUID) -> str:
+        return f"streak:{habit_id}"
+
+    async def _get_cached_streak(self, habit_id: UUID) -> int | None:
+        try:
+            redis = get_redis()
+            cached = await redis.get(self._streak_cache_key(habit_id))
+            if cached is not None:
+                return int(cached)
+        except Exception:
+            return None
+        return None
+
+    async def _set_cached_streak(self, habit_id: UUID, streak: int) -> None:
+        try:
+            redis = get_redis()
+            await redis.set(
+                self._streak_cache_key(habit_id),
+                str(streak),
+                ex=STREAK_CACHE_TTL_SECONDS,
+            )
+        except Exception:
+            pass
+
+    async def _invalidate_streak_cache(self, habit_id: UUID) -> None:
+        try:
+            redis = get_redis()
+            await redis.delete(self._streak_cache_key(habit_id))
+        except Exception:
+            pass
 
     async def create_habit(self, payload: HabitCreate) -> Habit:
         habit = Habit(
@@ -49,12 +84,14 @@ class HabitService:
         updated = await self._repo.update(habit, updates)
         await self._session.commit()
         await self._session.refresh(updated)
+        await self._invalidate_streak_cache(habit_id)
         return updated
 
     async def delete_habit(self, habit_id: UUID) -> None:
         habit = await self.get_habit(habit_id)
         await self._repo.delete(habit)
         await self._session.commit()
+        await self._invalidate_streak_cache(habit_id)
 
     async def log_habit(self, habit_id: UUID, payload: HabitLogCreate) -> HabitLog:
         habit = await self.get_habit(habit_id)
@@ -79,24 +116,35 @@ class HabitService:
 
         await self._session.commit()
         await self._session.refresh(created)
+        await self._invalidate_streak_cache(habit_id)
         return created
 
     async def get_current_streak(
         self, habit_id: UUID, *, as_of: date | None = None
     ) -> int:
         await self.get_habit(habit_id)
+
+        if as_of is None:
+            cached = await self._get_cached_streak(habit_id)
+            if cached is not None:
+                return cached
+
         logs = await self._repo.list_logs(habit_id)
 
         completed_dates = {item.completed_date for item in logs}
         if not completed_dates:
-            return 0
+            streak = 0
+        else:
+            cursor = as_of or date.today()
+            if cursor not in completed_dates and (cursor - timedelta(days=1)) in completed_dates:
+                cursor = cursor - timedelta(days=1)
 
-        cursor = as_of or date.today()
-        if cursor not in completed_dates and (cursor - timedelta(days=1)) in completed_dates:
-            cursor = cursor - timedelta(days=1)
+            streak = 0
+            while cursor in completed_dates:
+                streak += 1
+                cursor -= timedelta(days=1)
 
-        streak = 0
-        while cursor in completed_dates:
-            streak += 1
-            cursor -= timedelta(days=1)
+        if as_of is None:
+            await self._set_cached_streak(habit_id, streak)
+
         return streak
