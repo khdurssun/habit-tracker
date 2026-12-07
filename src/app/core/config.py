@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     app_name: str = "Habit Tracker API"
     debug: bool = False
 
-    postgres_host: str = "localhost"
+    postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
     postgres_user: str = "habit_user"
     postgres_password: str = "habit_pass"
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     @property
     def database_url(self) -> str:
         dsn = PostgresDsn.build(
-            scheme="postgresql+asyncpg",
+            scheme="postgresql+psycopg",
             username=self.postgres_user,
             password=self.postgres_password,
             host=self.postgres_host,
