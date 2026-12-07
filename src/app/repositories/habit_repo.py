@@ -3,8 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from src.app.models.habit import Habit, HabitLog  
+from src.app.models.habit import Habit, HabitLog
 
 
 class HabitRepository:
