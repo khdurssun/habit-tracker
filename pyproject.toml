@@ -12,6 +12,7 @@ dependencies = [
     "celery>=5.4.0",
     "alembic>=1.20.1",
     "psycopg[binary]>=3.3.9",
+    "packaging>=26.4",
 ]
 
 [dependency-groups]
