@@ -1,0 +1,20 @@
+[project]
+name = "habit-tracker"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Dursun", email = "dursunhasanov06@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.165.2",
+    "pydantic-settings>=2.16.4",
+    "pytest>=9.2.0",
+    "sqlalchemy>=2.1.10",
+]
+
+[project.scripts]
+habit-tracker = "habit_tracker:main"
+
